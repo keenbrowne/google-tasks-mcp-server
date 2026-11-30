@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Check or renew Google Tasks access on the paired server."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def read_config():
+    path = Path(__file__).resolve().parent.parent / "config.json"
+    try:
+        config = json.loads(path.read_text())
+        host = config["sshHost"]
+        if not isinstance(host, str) or not host or host.startswith("-") or any(c.isspace() for c in host):
+            raise ValueError("sshHost must be an SSH host or alias")
+        identity = config.get("identityFile")
+        if identity is not None and (not isinstance(identity, str) or not Path(identity).expanduser().is_absolute()):
+            raise ValueError("identityFile must be an absolute path or start with ~/")
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        sys.exit(f"Check the laptop configuration at {path}: {error}")
+    return host, identity
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--api", "--oauth", dest="mode", action="store_const", const="api")
+    group.add_argument("--browser", dest="mode", action="store_const", const="browser")
+    group.add_argument("--all", dest="mode", action="store_const", const="all", help="check both sessions (default)")
+    parser.add_argument("--check", action="store_true", help="check access without prompting")
+    args = parser.parse_args()
+    host, identity = read_config()
+    ssh = ["ssh", "-o", "ExitOnForwardFailure=yes", "-o", "ControlPath=none", "-o", "ConnectTimeout=10"]
+    if identity:
+        ssh.extend(["-o", "IdentitiesOnly=yes", "-i", str(Path(identity).expanduser())])
+
+    def run(mode, check):
+        options = []
+        if mode == "api":
+            action = "check" if check else "authorize"
+            if not check:
+                options = ["-L", "127.0.0.1:53682:127.0.0.1:53682"]
+        else:
+            action = "browser-check" if check else "browser"
+            if not check:
+                if not os.environ.get("DISPLAY"):
+                    print("Run tasks-reauth --browser in a terminal with an active X11 display.", file=sys.stderr)
+                    return 1
+                options = ["-X"]
+        remote = f"cd ~/projects/google-tasks-mcp-server && exec sh scripts/remote-reauth {action}"
+        return subprocess.run([*ssh, *options, "--", host, remote]).returncode
+
+    if args.mode in ("api", "browser"):
+        return run(args.mode, args.check)
+    status = 0
+    for mode in ("api", "browser"):
+        print(f"Checking {mode} access...", flush=True)
+        if run(mode, True) and (args.check or run(mode, False)):
+            status = 1
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+socket="${XDG_RUNTIME_DIR:?}/google-tasks-mcp/verify.sock"
+check() {
+  curl --silent --show-error --fail-with-body --max-time 30 --unix-socket "$socket" http://localhost/verify
+}
+case "$1" in
+  check) check ;;
+  browser|browser-check)
+    exec node dist/browserAuth.js "$1" "$socket" ;;
+  authorize)
+    # Verify the live process is reachable before prompting for Google consent.
+    curl --silent --show-error --fail --max-time 5 --unix-socket "$socket" http://localhost/ready >/dev/null
+    export GOOGLE_TASKS_CLIENT_SECRET="$PWD/credentials/client_secret.json"
+    export GOOGLE_TASKS_TOKEN_PATH="$PWD/credentials/token.json"
+    export GOOGLE_TASKS_OAUTH_PORT=53682
+    node dist/authorize.js --remote
+    if ! check; then
+      echo "Token saved, but the running server could not confirm access. Retry the check with tasks-reauth --api --check." >&2
+      exit 1
+    fi ;;
+  *) exit 2 ;;
+esac

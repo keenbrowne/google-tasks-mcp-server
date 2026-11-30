@@ -48,14 +48,15 @@ export function describeApiError(error: unknown): string {
     // {error:{message}} shape -- so it would otherwise surface as a bare
     // "Invalid request (400)" with no hint that re-authorizing fixes it.
     // OAuth clients left in "Testing" mode hit this every 7 days.
+    const recovery = process.env.GOOGLE_TASKS_REAUTH_HINT ??
+      "Re-authorize with `google-tasks-mcp-auth` (npm install) or `npm run auth` (source checkout).";
     if (data?.error === "invalid_grant") {
       return (
         "Error: Your Google authorization has expired or was revoked" +
         (data.error_description ? ` (${data.error_description})` : "") +
-        ". Re-authorize by running `google-tasks-mcp-auth` (npm install) or `npm run auth` " +
-        "(source checkout); the server picks up the new token on its next call, no restart needed. " +
-        "If this recurs weekly, your OAuth consent screen is in Testing mode, " +
-        "where Google expires refresh tokens after 7 days -- publish it to Production to stop that."
+        `. ${recovery} If this recurs weekly, check the publishing status at ` +
+        "https://console.cloud.google.com/auth/audience. External apps in Testing expire Tasks " +
+        "refresh tokens after seven days. Publish to Production and authorize again."
       );
     }
 
@@ -63,7 +64,7 @@ export function describeApiError(error: unknown): string {
       case 401:
         return (
           "Error: Google rejected the credentials (401). The cached token may be expired or revoked. " +
-          "Re-authorize with `google-tasks-mcp-auth` (npm install) or `npm run auth` (source checkout)."
+          recovery
         );
       case 403:
         return (

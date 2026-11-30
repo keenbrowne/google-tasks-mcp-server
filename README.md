@@ -231,6 +231,44 @@ Codex, since it needs to open a browser and catch a loopback redirect.
 - Tool annotations mark deletion/clear operations as `destructiveHint: true` so MCP clients can warn or gate on them.
 - Nothing here talks to any server but Google's own APIs and, during `npm run auth`, a local loopback listener. No third-party backend involved.
 
+### Reauthorize the Mac mini from the paired laptop
+
+Run `tasks-reauth` on the laptop to check both the Tasks API and the recurring-task
+browser. The launcher opens sign-in for each session that needs attention.
+`tasks-reauth --all` does the same thing. Use `tasks-reauth --check` to check both
+without prompting.
+
+For API authorization alone, run `tasks-reauth --api` (also available as
+`--oauth`). Open the printed Google link on the laptop and leave the terminal
+open until the running server confirms it can read your task lists.
+
+The Python 3 launcher reads the Git-ignored `config.json` in the laptop checkout
+even when invoked from another directory. Set `sshHost` to your existing SSH
+alias. Include `identityFile` if you want the launcher to select a specific key.
+
+```json
+{
+  "sshHost": "my-tasks-server",
+  "identityFile": "~/.ssh/id_ed25519_tasks"
+}
+```
+
+To install, symlink `scripts/tasks-reauth` into a directory on your PATH.
+For example, from the checkout root, run
+`ln -s "$PWD/scripts/tasks-reauth" ~/.local/bin/tasks-reauth`.
+The remote helper uses the checkout's `credentials/` directory. The systemd tunnel service owns a private
+runtime directory for its verification socket. Its drop-in is in
+`scripts/tasks-reauth.conf`.
+
+For recurring tasks, run `tasks-reauth --browser` in a laptop terminal with a
+working X11 display (for example, WSLg). SSH forwards the Mac mini's Chromium
+window to the laptop. Sign in to the displayed account and close the window when
+your tasks appear. The command reopens the same profile headlessly and checks
+the account and Tasks page using the recurring-task tool's browser settings.
+
+Use `tasks-reauth --api --check` or `tasks-reauth --browser --check` to check
+one session. All check-only modes work without X11.
+
 ## Troubleshooting
 
 **`npm run auth` opens a URL, I click Allow, and it just hangs.**

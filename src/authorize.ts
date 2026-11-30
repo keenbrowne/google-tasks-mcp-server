@@ -49,6 +49,7 @@ async function main(): Promise<void> {
     throw err;
   }
 
+  const remote = process.argv.includes("--remote");
   const state = randomBytes(32).toString("base64url");
   const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync();
   const authUrl = client.generateAuthUrl({
@@ -98,12 +99,24 @@ async function main(): Promise<void> {
       resolve(returnedCode);
     });
 
-    server.on("error", reject);
+    const timeout = setTimeout(() => {
+      server.close();
+      reject(new Error("No browser callback arrived within five minutes. " +
+        (remote ? "Run tasks-reauth again from your laptop." : "Start authorization again.")));
+    }, 5 * 60_000);
+    timeout.unref();
+    server.once("close", () => clearTimeout(timeout));
+    server.on("error", (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
     server.listen(OAUTH_LOOPBACK_PORT, OAUTH_LOOPBACK_HOST, () => {
-      console.log("1. Open this URL in a browser and sign in / grant access:\n");
+      console.log(remote
+        ? "Open this link on your laptop and grant access. Leave this terminal open.\n"
+        : "1. Open this URL in a browser and sign in / grant access:\n");
       console.log(`   ${authUrl}\n`);
       console.log(`2. Waiting for the redirect back to ${OAUTH_REDIRECT_URI} ...`);
-      void openInBrowser(authUrl);
+      if (!remote) void openInBrowser(authUrl);
     });
   });
 
@@ -116,6 +129,10 @@ async function main(): Promise<void> {
   }
   saveToken(tokens);
 
+  if (remote) {
+    console.log("Token saved. Checking the running Tasks server...");
+    return;
+  }
   console.log(`\nAuthorization complete. Token cached to ${TOKEN_PATH}.`);
   console.log("You can now start the MCP server, or point your MCP client at it.");
 }

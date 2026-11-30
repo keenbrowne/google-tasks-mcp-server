@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { isAbsolute } from "node:path";
+import { openTasksProfile, verifyTasksAccount } from "../browserProfile.js";
 import { z } from "zod";
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -29,27 +30,13 @@ export function registerRecurringTaskTool(server: McpServer): void {
     let browser: BrowserContext | undefined;
     const state = { step: "load playwright-core", mutationAttempted: false };
     try {
-      const { chromium } = await import("playwright-core");
       state.step = "launch Chromium using the dedicated profile. Close any browser already using that profile";
-      browser = await chromium.launchPersistentContext(profile, {
-        executablePath,
-        headless: true,
-        chromiumSandbox: true,
-        locale: "en-US",
-        timeout: 15_000,
-      });
-      browser.setDefaultTimeout(5_000);
+      browser = await openTasksProfile(profile, executablePath);
       const page = browser.pages()[0] ?? await browser.newPage();
       state.step = "open Google Tasks";
       await page.goto("https://tasks.google.com/", { waitUntil: "domcontentloaded", timeout: 30_000 });
       state.step = "verify the signed-in Google account in the dedicated Tasks profile";
-      const accountControl = page.locator('[aria-label^="Google Account:"]');
-      await accountControl.waitFor();
-      const accountLabel = await accountControl.getAttribute("aria-label");
-      if (new URL(page.url()).origin !== "https://tasks.google.com" ||
-          !accountLabel?.toLowerCase().includes(`(${account.toLowerCase()})`)) {
-        throw new Error("Unexpected account");
-      }
+      await verifyTasksAccount(page, account);
 
       return await operation(page, state);
     } catch {

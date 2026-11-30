@@ -15,6 +15,7 @@ import { registerTaskTools } from "./tools/tasks.js";
 import { registerRecurringTaskTool } from "./tools/recurringTasks.js";
 import { AuthConfigError } from "./auth.js";
 import { TOKEN_PATH, CLIENT_SECRET_PATH } from "./constants.js";
+import { listenForVerification } from "./verifySocket.js";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
@@ -46,6 +47,10 @@ function main(): void {
         "  npm run auth            (from a source checkout)"
     );
     process.exit(1);
+  }
+
+  if (process.env.GOOGLE_TASKS_VERIFY_SOCKET) {
+    listenForVerification(process.env.GOOGLE_TASKS_VERIFY_SOCKET);
   }
 
   serveStdio(() => {
