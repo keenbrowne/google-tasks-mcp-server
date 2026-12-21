@@ -49,6 +49,10 @@ def main():
                     print("Run tasks-reauth --browser in a terminal with an active X11 display.", file=sys.stderr)
                     return 1
                 options = ["-X"]
+        if not check:
+            # A remote terminal makes Ctrl-C or a dropped connection stop the
+            # remote helper at once instead of leaving it holding the OAuth port.
+            options.append("-tt")
         remote = f"cd ~/projects/google-tasks-mcp-server && exec sh scripts/remote-reauth {action}"
         return subprocess.run([*ssh, *options, "--", host, remote]).returncode
 
