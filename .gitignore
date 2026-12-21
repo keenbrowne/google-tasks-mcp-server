@@ -4,6 +4,8 @@ dist/
 
 # OAuth secrets and cached tokens — never commit these
 client_secret*.json
+client-secret*.txt
+credentials.json
 token.json
 credentials/
 .env

@@ -80,32 +80,41 @@ async function main(): Promise<void> {
       const error = url.searchParams.get("error");
       const returnedCode = url.searchParams.get("code");
 
-      res.writeHead(200, { "Content-Type": "text/html" });
+      res.writeHead(200, { "Content-Type": "text/html", Connection: "close" });
       if (error) {
         res.end("<h1>Authorization failed</h1><p>See the terminal for details.</p>");
-        server.close();
+        closeListener();
         reject(new Error(`Google returned an OAuth error: ${error}`));
         return;
       }
       if (!returnedCode) {
         res.end("<h1>No authorization code received</h1><p>You can close this tab.</p>");
-        server.close();
+        closeListener();
         reject(new Error("No authorization code in redirect."));
         return;
       }
 
       res.end("<h1>Authorization code received</h1><p>You can close this tab and check the result in the terminal.</p>");
-      server.close();
+      closeListener();
       resolve(returnedCode);
     });
 
-    const timeout = setTimeout(() => {
+    function closeListener(): void {
+      clearTimeout(timeout);
       server.close();
+      // Let the confirmation page flush, then drop unfinished requests that
+      // would otherwise keep the CLI and its SSH tunnel alive.
+      const drain = setTimeout(() => server.closeAllConnections(), 500);
+      drain.unref();
+      server.once("close", () => clearTimeout(drain));
+    }
+
+    const timeout = setTimeout(() => {
+      closeListener();
       reject(new Error("No browser callback arrived within five minutes. " +
         (remote ? "Run tasks-reauth again from your laptop." : "Start authorization again.")));
     }, 5 * 60_000);
     timeout.unref();
-    server.once("close", () => clearTimeout(timeout));
     server.on("error", (error) => {
       clearTimeout(timeout);
       reject(error);

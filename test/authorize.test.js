@@ -27,6 +27,7 @@ test("OAuth listens on loopback and exchanges only a callback with matching stat
   const server = new EventEmitter();
   server.listen = t.mock.fn((port, host, onListening) => onListening());
   server.close = t.mock.fn();
+  server.closeAllConnections = t.mock.fn();
   t.mock.method(http, "createServer", (handler) => {
     callback = handler;
     return server;
